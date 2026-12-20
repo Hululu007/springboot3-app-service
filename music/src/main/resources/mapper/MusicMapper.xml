@@ -62,8 +62,11 @@
         ORDER BY IFNULL(ps.play_count, 0) DESC, t2.create_time ASC
         limit #{start},#{pageSize}
         ) t3
-        LEFT JOIN music_like t4
-        ON t3.id = t4.music_id AND t4.user_id = #{userId}
+        <!-- DISTINCT 子查询兜底：music_like 曾出现 (music_id,user_id) 重复行，直接 join 会把同一首歌扇出成多行 -->
+        LEFT JOIN (
+        SELECT DISTINCT music_id FROM music_like WHERE user_id = #{userId}
+        ) t4
+        ON t3.id = t4.music_id
         LEFT JOIN music_play_stat ps2
         ON ps2.music_id = t3.id
         WHERE t3.id is not null
