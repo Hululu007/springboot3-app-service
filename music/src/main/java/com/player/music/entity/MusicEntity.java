@@ -105,6 +105,9 @@ public class MusicEntity {
     @Schema(description = "本次返回的 localPlayUrl 是否试听地址（非会员遇到会员歌曲时为 true）")
     private Boolean isPreview;
 
+    @Schema(description = "播放时所在类别的ID（仅分类列表返回；前端播放时回传给 insertMusicRecord）")
+    private Integer categoryId;
+
     @Schema(description = "是否是喜欢，0表示不在喜欢的列表中，1表示在喜欢的列表中")
     private int isLike;
 

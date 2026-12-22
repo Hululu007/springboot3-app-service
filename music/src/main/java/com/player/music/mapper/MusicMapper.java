@@ -50,6 +50,16 @@ public interface MusicMapper {
      */
     Long incrementMusicPlayStat(int musicId, Date playTime);
 
+    /**
+     * 类别播放统计表自增（category_id 唯一，播放一次 +1）；仅前端传了 categoryId 才调用
+     */
+    Long incrementCategoryPlayStat(int categoryId, Date playTime);
+
+    /**
+     * 用户×类别播放统计表自增（(user_id, category_id) 唯一，播放一次 +1）；仅前端传了 categoryId 才调用
+     */
+    Long incrementMusicUserCategoryPlayStat(String userId, int categoryId, Date playTime);
+
     Long insertMusicLike(String userId,int musicId);
 
     Long deleteMusicLike(String userId,int musicId);

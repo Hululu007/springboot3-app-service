@@ -220,8 +220,10 @@ public class MusiceService implements IMusicService {
 
         // 播放统计表异步更新：不阻塞响应；失败只记日志，不影响已插入的播放记录（不回滚）
         final int musicId = musicRecordEntity.getMusicId();
+        // 前端从分类列表播放时会带 categoryId；不带（搜索/收藏夹等）就不写类别统计表
+        final Integer categoryId = musicRecordEntity.getCategoryId();
         final Date playTime = new Date();
-        CompletableFuture.runAsync(() -> updatePlayStat(userId, musicId, playTime));
+        CompletableFuture.runAsync(() -> updatePlayStat(userId, musicId, playTime, categoryId));
 
         return ResultUtil.success(id);
     }
@@ -232,14 +234,19 @@ public class MusiceService implements IMusicService {
      * 播放记录已经提交，这里失败**不影响播放记录、也不回滚**（只记 warning，靠对账脚本兜底）；
      * 与 FastAPI 的 _update_play_stat_async 逻辑一致。
      */
-    private void updatePlayStat(String userId, int musicId, Date playTime) {
+    private void updatePlayStat(String userId, int musicId, Date playTime, Integer categoryId) {
         try {
             musicMapper.incrementMusicUserPlayStat(userId, musicId, playTime);
             musicMapper.incrementMusicPlayStat(musicId, playTime);
-            log.info("播放统计已更新: userId={}, musicId={}", userId, musicId);
+            // 类别维度：只有前端传了 categoryId 才写（不传则不写这两张表）
+            if (categoryId != null && categoryId > 0) {
+                musicMapper.incrementCategoryPlayStat(categoryId, playTime);
+                musicMapper.incrementMusicUserCategoryPlayStat(userId, categoryId, playTime);
+            }
+            log.info("播放统计已更新: userId={}, musicId={}, categoryId={}", userId, musicId, categoryId);
         } catch (Exception e) {
-            log.warn("播放统计更新失败（播放记录不受影响）: userId={}, musicId={}, err={}",
-                    userId, musicId, e.getMessage());
+            log.warn("播放统计更新失败（播放记录不受影响）: userId={}, musicId={}, categoryId={}, err={}",
+                    userId, musicId, categoryId, e.getMessage());
         }
     }
 

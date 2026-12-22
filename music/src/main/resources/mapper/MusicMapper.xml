@@ -51,7 +51,8 @@
         FROM
         (
         SELECT
-        t2.*
+        t2.*,
+        t1.category_id
         FROM music_category_relation t1
         JOIN music t2
         ON t1.music_id = t2.id
@@ -614,5 +615,55 @@
             AND label LIKE CONCAT('%', #{label}, '%')
         </if>
     </select>
+
+    <!-- ==================== 播放统计（music_record 插入后异步 UPSERT 自增） ==================== -->
+
+    <!-- 用户播放统计表自增（music_user_play_stat，主键 (user_id, music_id)） -->
+    <insert id="incrementMusicUserPlayStat">
+        INSERT INTO music_user_play_stat
+            (user_id, music_id, play_count, first_play_time, last_play_time, create_time, update_time)
+        VALUES (#{userId}, #{musicId}, 1, #{playTime}, #{playTime}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE
+            play_count = play_count + 1,
+            first_play_time = IF(first_play_time IS NULL, #{playTime}, first_play_time),
+            last_play_time = IF(last_play_time IS NULL, #{playTime}, GREATEST(last_play_time, #{playTime})),
+            update_time = NOW()
+    </insert>
+
+    <!-- 歌曲播放统计表自增（music_play_stat，主键 music_id） -->
+    <insert id="incrementMusicPlayStat">
+        INSERT INTO music_play_stat
+            (music_id, play_count, first_play_time, last_play_time, create_time, update_time)
+        VALUES (#{musicId}, 1, #{playTime}, #{playTime}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE
+            play_count = play_count + 1,
+            first_play_time = IF(first_play_time IS NULL, #{playTime}, first_play_time),
+            last_play_time = IF(last_play_time IS NULL, #{playTime}, GREATEST(last_play_time, #{playTime})),
+            update_time = NOW()
+    </insert>
+
+    <!-- 类别播放统计表自增（music_category_play_stat，主键 category_id；仅前端传了 categoryId 才调用） -->
+    <insert id="incrementCategoryPlayStat">
+        INSERT INTO music_category_play_stat
+            (category_id, play_count, first_play_time, last_play_time, create_time, update_time)
+        VALUES (#{categoryId}, 1, #{playTime}, #{playTime}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE
+            play_count = play_count + 1,
+            first_play_time = IF(first_play_time IS NULL, #{playTime}, first_play_time),
+            last_play_time = IF(last_play_time IS NULL, #{playTime}, GREATEST(last_play_time, #{playTime})),
+            update_time = NOW()
+    </insert>
+
+    <!-- 用户×类别播放统计表自增（music_user_category_play_stat，主键 (user_id, category_id)） -->
+    <insert id="incrementMusicUserCategoryPlayStat">
+        INSERT INTO music_user_category_play_stat
+            (user_id, category_id, play_count, first_play_time, last_play_time, create_time, update_time)
+        VALUES (#{userId}, #{categoryId}, 1, #{playTime}, #{playTime}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE
+            play_count = play_count + 1,
+            first_play_time = IF(first_play_time IS NULL, #{playTime}, first_play_time),
+            last_play_time = IF(last_play_time IS NULL, #{playTime}, GREATEST(last_play_time, #{playTime})),
+            update_time = NOW()
+    </insert>
 
 </mapper>

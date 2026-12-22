@@ -22,6 +22,9 @@ public class MusicRecordEntity {
     @Schema(description = "app版本")
     private String version;
 
-    @Schema(description = "用户id")
+    @Schema(description = "音乐id")
     private int musicId;
+
+    @Schema(description = "播放时所在类别的ID（前端从分类列表进入播放时带上；不传则不写类别统计表）")
+    private Integer categoryId;
 }
