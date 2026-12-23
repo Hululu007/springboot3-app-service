@@ -214,8 +214,8 @@
 
     <insert id="insertMusicRecord" parameterType="MusicRecordEntity" useGeneratedKeys="true" keyProperty="id"
             keyColumn="id">
-        insert into music_record (music_id,user_id,platform,version,device,create_time,update_time) VALUES
-        (#{musicId},#{userId},#{platform},#{version},#{device},now(),now())
+        insert into music_record (music_id,category_id,user_id,platform,version,device,create_time,update_time) VALUES
+        (#{musicId},#{categoryId},#{userId},#{platform},#{version},#{device},now(),now())
     </insert>
 
     <insert id="insertMusicLike" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
