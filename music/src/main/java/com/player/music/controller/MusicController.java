@@ -4,6 +4,7 @@ import com.player.common.entity.ResultEntity;
 import com.player.music.entity.MusicFavoriteDirectoryEntity;
 import com.player.music.entity.MusicFavoriteEntity;
 import com.player.music.entity.MusicRecordEntity;
+import com.player.music.entity.MusicRecordDurationEntity;
 import com.player.music.service.IMusicService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
@@ -125,6 +126,16 @@ public class MusicController {
             @RequestBody MusicRecordEntity musicRecordEntity
     ) {
         return musicService.insertMusicRecord(userId, musicRecordEntity);
+    }
+
+    // 上报播放时长（播完 / 切歌 / 退出 App 时调用，用 insertMusicRecord 返回的 recordId）
+    @CacheEvict(value = "music", allEntries = true)
+    @PostMapping("/music/updateMusicRecordPlayDuration")
+    public ResultEntity updateMusicRecordPlayDuration(
+            @RequestHeader("X-User-Id") String userId,
+            @RequestBody MusicRecordDurationEntity durationEntity
+    ) {
+        return musicService.updateMusicRecordPlayDuration(userId, durationEntity);
     }
 
     // 插入音乐收藏

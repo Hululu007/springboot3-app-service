@@ -666,4 +666,74 @@
             update_time = NOW()
     </insert>
 
+    <!-- ==================== 播放时长（play_duration / total_play_duration） ==================== -->
+
+    <!-- 上报播放时长：行锁读播放记录（SELECT ... FOR UPDATE，需在事务内调用） -->
+    <select id="getMusicRecordForUpdate" resultType="MusicRecordEntity">
+        SELECT id, music_id, category_id, user_id, play_duration, create_time, update_time
+        FROM music_record
+        WHERE id = #{recordId} AND user_id = #{userId}
+        FOR UPDATE
+    </select>
+
+    <!-- 歌曲总时长（music.duration，秒），上报时长上限校验用 -->
+    <select id="getMusicDuration" resultType="Integer">
+        SELECT duration FROM music WHERE id = #{musicId}
+    </select>
+
+    <!-- 覆盖更新播放记录的播放时长（同时刷新 update_time） -->
+    <update id="updateMusicRecordPlayDuration">
+        UPDATE music_record
+        SET play_duration = #{playDuration}, update_time = NOW()
+        WHERE id = #{recordId}
+    </update>
+
+    <!-- 用户维度统计表累加播放时长（不动 play_count） -->
+    <insert id="incrementMusicUserPlayStatDuration">
+        INSERT INTO music_user_play_stat
+            (user_id, music_id, play_count, total_play_duration, first_play_time, last_play_time, create_time, update_time)
+        VALUES (#{userId}, #{musicId}, 0, #{duration}, #{playTime}, #{playTime}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE
+            total_play_duration = total_play_duration + #{duration},
+            first_play_time = IF(first_play_time IS NULL, #{playTime}, first_play_time),
+            last_play_time = IF(last_play_time IS NULL, #{playTime}, GREATEST(last_play_time, #{playTime})),
+            update_time = NOW()
+    </insert>
+
+    <!-- 歌曲维度统计表累加播放时长（不动 play_count） -->
+    <insert id="incrementMusicPlayStatDuration">
+        INSERT INTO music_play_stat
+            (music_id, play_count, total_play_duration, first_play_time, last_play_time, create_time, update_time)
+        VALUES (#{musicId}, 0, #{duration}, #{playTime}, #{playTime}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE
+            total_play_duration = total_play_duration + #{duration},
+            first_play_time = IF(first_play_time IS NULL, #{playTime}, first_play_time),
+            last_play_time = IF(last_play_time IS NULL, #{playTime}, GREATEST(last_play_time, #{playTime})),
+            update_time = NOW()
+    </insert>
+
+    <!-- 类别维度统计表累加播放时长（不动 play_count） -->
+    <insert id="incrementCategoryPlayStatDuration">
+        INSERT INTO music_category_play_stat
+            (category_id, play_count, total_play_duration, first_play_time, last_play_time, create_time, update_time)
+        VALUES (#{categoryId}, 0, #{duration}, #{playTime}, #{playTime}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE
+            total_play_duration = total_play_duration + #{duration},
+            first_play_time = IF(first_play_time IS NULL, #{playTime}, first_play_time),
+            last_play_time = IF(last_play_time IS NULL, #{playTime}, GREATEST(last_play_time, #{playTime})),
+            update_time = NOW()
+    </insert>
+
+    <!-- 用户×类别统计表累加播放时长（不动 play_count） -->
+    <insert id="incrementMusicUserCategoryPlayStatDuration">
+        INSERT INTO music_user_category_play_stat
+            (user_id, category_id, play_count, total_play_duration, first_play_time, last_play_time, create_time, update_time)
+        VALUES (#{userId}, #{categoryId}, 0, #{duration}, #{playTime}, #{playTime}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE
+            total_play_duration = total_play_duration + #{duration},
+            first_play_time = IF(first_play_time IS NULL, #{playTime}, first_play_time),
+            last_play_time = IF(last_play_time IS NULL, #{playTime}, GREATEST(last_play_time, #{playTime})),
+            update_time = NOW()
+    </insert>
+
 </mapper>

@@ -8,6 +8,7 @@ import com.player.music.entity.MusicEntity;
 import com.player.music.entity.MusicFavoriteDirectoryEntity;
 import com.player.music.entity.MusicFavoriteEntity;
 import com.player.music.entity.MusicRecordEntity;
+import com.player.music.entity.MusicRecordDurationEntity;
 import com.player.music.entity.MusicSearchSqlEntity;
 import com.player.music.mapper.MusicMapper;
 import com.player.music.service.IMusicService;
@@ -26,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Map;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.List;
@@ -216,7 +218,8 @@ public class MusiceService implements IMusicService {
     @Override
     public ResultEntity insertMusicRecord(String userId, MusicRecordEntity musicRecordEntity){
         musicRecordEntity.setUserId(userId);
-        Long id = musicMapper.insertMusicRecord(musicRecordEntity);
+        // insert 由 MyBatis useGeneratedKeys 把自增主键回填到 musicRecordEntity.id（返回值是影响行数，不是主键）
+        musicMapper.insertMusicRecord(musicRecordEntity);
 
         // 播放统计表异步更新：不阻塞响应；失败只记日志，不影响已插入的播放记录（不回滚）
         final int musicId = musicRecordEntity.getMusicId();
@@ -225,7 +228,101 @@ public class MusiceService implements IMusicService {
         final Date playTime = new Date();
         CompletableFuture.runAsync(() -> updatePlayStat(userId, musicId, playTime, categoryId));
 
-        return ResultUtil.success(id);
+        // 返回插入的完整记录（前端从 data.id 拿 music_record.id，播放结束/切歌/退App 时上报时长用）
+        // 注意：music_record.id 由 MyBatis useGeneratedKeys 回填到 entity.id，不能用 mapper 的返回值
+        // （insert 语句返回值是影响行数 1，不是主键）
+        musicRecordEntity.setPlayDuration(0);
+        musicRecordEntity.setCreateTime(playTime);
+        musicRecordEntity.setUpdateTime(playTime);
+        return ResultUtil.success(musicRecordEntity, "播放记录添加成功");
+    }
+
+
+    /**
+     * 上报播放时长（播完 / 切歌 / 退出 App 时调用，用 insertMusicRecord 返回的 recordId）。
+     * <p>
+     * - 覆盖式：只增不减（内部取 max(旧值, 新值)），重复上报同值幂等（delta=0 不更新统计）；
+     * - 差值 delta 异步累加到 4 张统计表的 total_play_duration（不动 play_count）；
+     * - 上限：不超过 music.duration（若 > 0），防前端 bug / 恶意上报。
+     */
+    @Override
+    @Transactional
+    public ResultEntity updateMusicRecordPlayDuration(String userId, MusicRecordDurationEntity durationEntity) {
+        try {
+            if (userId == null || userId.isEmpty()) {
+                return ResultUtil.fail(null, "用户ID不能为空");
+            }
+            if (durationEntity == null || durationEntity.getRecordId() == null || durationEntity.getRecordId() <= 0) {
+                return ResultUtil.fail(null, "播放记录ID不能为空");
+            }
+            if (durationEntity.getPlayDuration() == null || durationEntity.getPlayDuration() < 0) {
+                return ResultUtil.fail(null, "播放时长不能为负数");
+            }
+
+            long recordId = durationEntity.getRecordId();
+            // 行锁读旧值（SELECT ... FOR UPDATE），同一 record 并发上报时串行化
+            MusicRecordEntity record = musicMapper.getMusicRecordForUpdate(recordId, userId);
+            if (record == null) {
+                return ResultUtil.fail(null, "播放记录不存在: recordId=" + recordId);
+            }
+
+            int oldDuration = record.getPlayDuration() == null ? 0 : record.getPlayDuration();
+            int newDuration = durationEntity.getPlayDuration();
+
+            // 上限：不超过歌曲总时长（music.duration，秒）
+            Integer musicTotal = musicMapper.getMusicDuration(record.getMusicId());
+            if (musicTotal != null && musicTotal > 0 && newDuration > musicTotal) {
+                newDuration = musicTotal;
+            }
+
+            // 只增不减：重复上报同值/更小值直接幂等返回
+            if (newDuration <= oldDuration) {
+                Map<String, Object> data = new HashMap<>();
+                data.put("recordId", recordId);
+                data.put("playDuration", oldDuration);
+                data.put("addedDuration", 0);
+                return ResultUtil.success(data, "播放时长已是最新");
+            }
+
+            int delta = newDuration - oldDuration;
+            musicMapper.updateMusicRecordPlayDuration(recordId, newDuration);
+
+            // 统计表异步累加时长：不阻塞响应、失败只记日志，不影响明细更新（不回滚）
+            final Date playTime = record.getCreateTime() == null ? new Date() : record.getCreateTime();
+            final Integer categoryId = record.getCategoryId();
+            final int musicId = record.getMusicId();
+            final int addDuration = delta;
+            CompletableFuture.runAsync(() -> updatePlayDurationStat(userId, musicId, categoryId, addDuration, playTime));
+
+            Map<String, Object> data = new HashMap<>();
+            data.put("recordId", recordId);
+            data.put("playDuration", newDuration);
+            data.put("addedDuration", delta);
+            return ResultUtil.success(data, "播放时长已更新");
+        } catch (Exception e) {
+            log.error("上报播放时长失败: recordId={}, err={}", durationEntity == null ? null : durationEntity.getRecordId(), e.getMessage());
+            return ResultUtil.fail(null, "上报播放时长失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 异步累加播放时长到 4 张统计表的 total_play_duration（不动 play_count）。
+     * 与 FastAPI 的 _update_play_duration_stat_async 逻辑一致；categoryId 为空时只更新两张「歌/用户×歌」表。
+     */
+    private void updatePlayDurationStat(String userId, int musicId, Integer categoryId, int duration, Date playTime) {
+        try {
+            musicMapper.incrementMusicUserPlayStatDuration(userId, musicId, duration, playTime);
+            musicMapper.incrementMusicPlayStatDuration(musicId, duration, playTime);
+            if (categoryId != null && categoryId > 0) {
+                musicMapper.incrementCategoryPlayStatDuration(categoryId, duration, playTime);
+                musicMapper.incrementMusicUserCategoryPlayStatDuration(userId, categoryId, duration, playTime);
+            }
+            log.info("播放时长统计已更新: userId={}, musicId={}, categoryId={}, duration=+{}",
+                    userId, musicId, categoryId, duration);
+        } catch (Exception e) {
+            log.warn("播放时长统计更新失败（明细不受影响）: userId={}, musicId={}, categoryId={}, duration=+{}, err={}",
+                    userId, musicId, categoryId, duration, e.getMessage());
+        }
     }
 
     /**

@@ -4,6 +4,7 @@ import com.player.common.entity.ResultEntity;
 import com.player.music.entity.MusicFavoriteDirectoryEntity;
 import com.player.music.entity.MusicFavoriteEntity;
 import com.player.music.entity.MusicRecordEntity;
+import com.player.music.entity.MusicRecordDurationEntity;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
@@ -36,6 +37,10 @@ public interface IMusicService {
 
     @Transactional
     ResultEntity insertMusicRecord(String token, MusicRecordEntity myMusicRecordEntity);
+
+    // 上报播放时长（播完 / 切歌 / 退出 App 时调用）
+    @Transactional
+    ResultEntity updateMusicRecordPlayDuration(String token, MusicRecordDurationEntity durationEntity);
 
     @Transactional
     ResultEntity insertMusicLike(String token,int musicId);

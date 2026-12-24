@@ -40,6 +40,31 @@ public interface MusicMapper {
 
     Long insertMusicRecord(MusicRecordEntity myMusicRecordEntity);
 
+    /** 播放时长上报：按 id + user_id 行锁读播放记录（SELECT ... FOR UPDATE） */
+    MusicRecordEntity getMusicRecordForUpdate(@Param("recordId") long recordId, @Param("userId") String userId);
+
+    /** 取歌曲总时长（music.duration，秒），上报时长上限校验用 */
+    Integer getMusicDuration(int musicId);
+
+    /** 覆盖更新播放记录的播放时长（同时刷新 update_time） */
+    Long updateMusicRecordPlayDuration(@Param("recordId") long recordId, @Param("playDuration") int playDuration);
+
+    /** 用户维度统计表累加播放时长（不动 play_count） */
+    Long incrementMusicUserPlayStatDuration(@Param("userId") String userId, @Param("musicId") int musicId,
+                                            @Param("duration") int duration, @Param("playTime") Date playTime);
+
+    /** 歌曲维度统计表累加播放时长（不动 play_count） */
+    Long incrementMusicPlayStatDuration(@Param("musicId") int musicId, @Param("duration") int duration,
+                                        @Param("playTime") Date playTime);
+
+    /** 类别维度统计表累加播放时长（不动 play_count） */
+    Long incrementCategoryPlayStatDuration(@Param("categoryId") int categoryId, @Param("duration") int duration,
+                                           @Param("playTime") Date playTime);
+
+    /** 用户×类别统计表累加播放时长（不动 play_count） */
+    Long incrementMusicUserCategoryPlayStatDuration(@Param("userId") String userId, @Param("categoryId") int categoryId,
+                                                    @Param("duration") int duration, @Param("playTime") Date playTime);
+
     /**
      * 用户播放记录统计表自增（user_id,music_id 唯一，播放一次 +1，同时刷新 last_play_time / update_time）
      */
