@@ -153,9 +153,11 @@ public interface MusicMapper {
 
     MusicEntity getMusicById(int musicId);
 
-    List<MusicEntity> getRecommendMusicByLabels(@Param("musicId") int musicId, @Param("labels") List<String> labels, @Param("userId") String userId, @Param("start") int start, @Param("pageSize") int pageSize);
+    /** 猜你喜欢（播放热度榜）：music_play_stat 取 musicId 关联 music 表，按 play_count 降序分页 */
+    List<MusicEntity> getRecommendMusic(@Param("userId") String userId, @Param("start") int start, @Param("pageSize") int pageSize);
 
-    List<MusicEntity> getRecommendMusicByAuthorId(@Param("authorId") String authorId, @Param("excludeMusicId") int excludeMusicId, @Param("userId") String userId, @Param("start") int start, @Param("pageSize") int pageSize);
+    /** 猜你喜欢总数（与列表同一套 JOIN） */
+    Long getRecommendMusicTotal();
 
     /** 按 id 查歌曲详情（含当前用户点赞状态，返回完整播放地址字段，服务层再按会员身份掩码） */
     MusicEntity getMusicDetail(@Param("musicId") int musicId, @Param("userId") String userId);

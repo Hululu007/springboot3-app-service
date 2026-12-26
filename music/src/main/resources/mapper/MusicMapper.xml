@@ -485,27 +485,25 @@
 </select>
 
 <!-- 猜你喜欢：按标签匹配（FIND_IN_SET 任一标签命中），排除当前歌曲 -->
-<select id="getRecommendMusicByLabels" resultType="MusicEntity">
-    SELECT t1.*, (CASE WHEN t2.music_id IS NOT NULL THEN 1 ELSE 0 END) AS is_like
-    FROM music t1
-    LEFT JOIN music_like t2 ON t1.id = t2.music_id AND t2.user_id = #{userId}
-    WHERE t1.is_publish = 1 AND t1.id != #{musicId} AND (
-        <foreach collection="labels" item="label" separator=" OR ">
-            FIND_IN_SET(#{label}, t1.label) &gt; 0
-        </foreach>
-    )
-    ORDER BY t1.update_time DESC
+<!-- 猜你喜欢（播放热度榜）：从 music_play_stat 取 musicId，关联 music 表取歌曲，按 play_count 降序-->
+<select id="getRecommendMusic" resultType="MusicEntity">
+    SELECT
+    t1.*,
+    (CASE WHEN t3.music_id IS NOT NULL THEN 1 ELSE 0 END) AS is_like
+    FROM music_play_stat t2
+    INNER JOIN music t1 ON t1.id = t2.music_id
+    LEFT JOIN (
+        SELECT DISTINCT music_id FROM music_like WHERE user_id = #{userId}
+    ) t3 ON t1.id = t3.music_id
+    ORDER BY t2.play_count DESC, t1.create_time ASC, t1.id ASC
     LIMIT #{start}, #{pageSize}
 </select>
 
-<!-- 猜你喜欢：按作者查询，excludeMusicId 传 0 表示不排除 -->
-<select id="getRecommendMusicByAuthorId" resultType="MusicEntity">
-    SELECT t1.*, (CASE WHEN t2.music_id IS NOT NULL THEN 1 ELSE 0 END) AS is_like
-    FROM music t1
-    LEFT JOIN music_like t2 ON t1.id = t2.music_id AND t2.user_id = #{userId}
-    WHERE t1.is_publish = 1 AND t1.author_id = #{authorId} AND t1.id != #{excludeMusicId}
-    ORDER BY t1.update_time DESC
-    LIMIT #{start}, #{pageSize}
+<!-- 猜你喜欢总数（与列表同一套 JOIN） -->
+<select id="getRecommendMusicTotal" resultType="Long">
+    SELECT COUNT(*)
+    FROM music_play_stat t2
+    INNER JOIN music t1 ON t1.id = t2.music_id
 </select>
 
     <!-- ==================== 智能搜索（searchMode=smart） ==================== -->

@@ -83,6 +83,6 @@ public interface IMusicService {
 
     ResultEntity isMusicFavorite(String token, Long musicId);
 
-    ResultEntity getRecommendMusic(Integer musicId, String authorId, String userId);
+    ResultEntity getRecommendMusic(int pageNum, int pageSize, String userId);
 
 }

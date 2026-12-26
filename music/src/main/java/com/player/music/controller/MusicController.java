@@ -284,14 +284,14 @@ public class MusicController {
         return musicService.insertMusicFavorite(userId, musicId, musicFavoriteEntityList);
     }
 
-    // 猜你喜欢：根据 musicId 或 authorId 推荐音乐（前5条）
+    // 猜你喜欢（播放热度榜）：music_play_stat 取 musicId -> 关联 music 表，按 play_count 降序分页
     @GetMapping("/music/getRecommendMusic")
     public ResultEntity getRecommendMusic(
             @RequestHeader("X-User-Id") String userId,
-            @RequestParam(name = "musicId", required = false) Integer musicId,
-            @RequestParam(name = "authorId", required = false) String authorId
+            @RequestParam(name = "pageNum", required = false, defaultValue = "1") int pageNum,
+            @RequestParam(name = "pageSize", required = false, defaultValue = "10") int pageSize
     ) {
-        return musicService.getRecommendMusic(musicId, authorId, userId);
+        return musicService.getRecommendMusic(pageNum, pageSize, userId);
     }
 
     // 歌曲详情（播放页用）：返回播放地址，非会员访问会员歌曲时 localPlayUrl 为试听地址（isPreview=true）

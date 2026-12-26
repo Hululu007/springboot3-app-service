@@ -672,47 +672,26 @@ public class MusiceService implements IMusicService {
     /**
      * @author: wuwenqiang
      * @methodsName: getRecommendMusic
-     * @description: 猜你喜欢：根据 musicId 或 authorId 推荐音乐（前5条）
-     * @return: ResultEntity
+     * @description: 猜你喜欢（播放热度榜）：从 music_play_stat 取 musicId，关联 music 表取歌曲，按 play_count 降序分页
+     * @return: ResultEntity（total 为总数，每条含 isLike；列表不返回播放地址）
      */
     @Override
-    public ResultEntity getRecommendMusic(Integer musicId, String authorId, String userId) {
-        if (musicId != null && authorId != null) {
-            return ResultUtil.fail(null, "musicId 和 authorId 互斥，只能传一个");
+    public ResultEntity getRecommendMusic(int pageNum, int pageSize, String userId) {
+        if (pageNum < 1) {
+            pageNum = 1;
         }
-        if (musicId == null && authorId == null) {
-            return ResultUtil.fail(null, "必须传入 musicId 或 authorId 其中一个");
+        if (pageSize < 1) {
+            pageSize = 10;
         }
+        if (pageSize > 500) {
+            pageSize = 500;
+        }
+        int start = (pageNum - 1) * pageSize;
 
-        List<MusicEntity> list;
-        if (musicId != null) {
-            // 传入 musicId：查该歌曲的 label 和 author_id
-            MusicEntity music = musicMapper.getMusicById(musicId);
-            if (music == null) {
-                return ResultUtil.success(new ArrayList<>());
-            }
-            if (music.getLabel() != null && !music.getLabel().trim().isEmpty()) {
-                // label 有值：按标签匹配（逗号分隔），排除当前歌曲
-                List<String> labels = new ArrayList<>();
-                for (String l : music.getLabel().split(",")) {
-                    String t = l.trim();
-                    if (!t.isEmpty()) {
-                        labels.add(t);
-                    }
-                }
-                list = musicMapper.getRecommendMusicByLabels(musicId, labels, userId, 0, 5);
-            } else {
-                // label 无值：按该歌曲作者查询，排除当前歌曲
-                String aid = music.getAuthorId() != null ? music.getAuthorId() : "";
-                list = musicMapper.getRecommendMusicByAuthorId(aid, musicId, userId, 0, 5);
-            }
-        } else {
-            // 传入 authorId：按作者查询，不排除
-            list = musicMapper.getRecommendMusicByAuthorId(authorId, 0, userId, 0, 5);
-        }
-
-        ResultEntity resultEntity = ResultUtil.success(maskVipSongs(list, userId));
-        resultEntity.setTotal((long) list.size());
+        // 列表类接口统一：非会员掩码（B 方案）+ 不下发播放地址
+        List<MusicEntity> list = stripPlayUrls(maskVipSongs(musicMapper.getRecommendMusic(userId, start, pageSize), userId));
+        ResultEntity resultEntity = ResultUtil.success(list);
+        resultEntity.setTotal(musicMapper.getRecommendMusicTotal());
         return resultEntity;
     }
 }
